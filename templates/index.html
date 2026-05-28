@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Balanceo de Línea – Algoritmo RPW</title>
+<style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+        font-family: 'Segoe UI', sans-serif;
+        background: #f5f0ff;
+        color: #3d2c5a;
+        min-height: 100vh;
+    }
+
+    header {
+        background: linear-gradient(135deg, #c8b6ff 0%, #b8a2f2 60%, #9f86e9 100%);
+        color: white;
+        padding: 24px 40px;
+        box-shadow: 0 2px 12px rgba(0,0,0,0.2);
+    }
+
+    header h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: 0.5px; }
+    header p  { font-size: 0.85rem; opacity: 0.85; margin-top: 4px; }
+
+    .container {
+        max-width: 1100px;
+        margin: 32px auto;
+        padding: 0 20px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+    }
+
+    .card {
+        background: white;
+        border-radius: 12px;
+        padding: 28px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+
+    .card h2 {
+        font-size: 1rem;
+        font-weight: 600;
+        color: #7b5fc9;
+        border-left: 4px solid #c8b6ff;
+        padding-left: 10px;
+        margin-bottom: 20px;
+    }
+
+    .tc-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 4px;
+    }
+
+    .tc-row label {
+        font-size: 0.9rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    input[type="number"],
+    input[type="text"] {
+        border: 1.5px solid #ddd6f5;
+        border-radius: 8px;
+        padding: 8px 12px;
+        font-size: 0.9rem;
+        width: 100%;
+        transition: border-color 0.2s;
+    }
+
+    input[type="number"]:focus,
+    input[type="text"]:focus {
+        outline: none;
+        border-color: #9f86e9;
+    }
+
+    .tc-input { width: 100px; }
+
+    .tc-hint {
+        font-size: 0.78rem;
+        color: #888;
+        margin-top: 6px;
+    }
+
+    /* Tabla de tareas */
+    .tasks-table-wrap { overflow-x: auto; }
+
+    table.tasks {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.88rem;
+    }
+
+    table.tasks th {
+        background: #9f86e9;
+        color: white;
+        padding: 10px 12px;
+        text-align: left;
+        font-weight: 600;
+    }
+
+    table.tasks td {
+        padding: 8px 12px;
+        border-bottom: 1px solid #f0ebff;
+        vertical-align: middle;
+    }
+
+    table.tasks tr:hover td {
+        background: #faf7ff;
+    }
+
+    .task-id {
+        font-weight: 700;
+        color: #7b5fc9;
+        background: #efe9ff;
+        border-radius: 6px;
+        padding: 3px 10px;
+        display: inline-block;
+        min-width: 32px;
+        text-align: center;
+    }
+
+    input.tiempo-input {
+        width: 80px;
+    }
+
+    input.prec-input {
+        width: 140px;
+    }
+
+    /* Botón calcular */
+    .btn-calcular {
+        grid-column: 1 / -1;
+        display: flex;
+        justify-content: center;
+        margin-top: -8px;
+    }
+
+    button#btnCalcular {
+        background: linear-gradient(135deg, #c8b6ff, #9f86e9);
+        color: white;
+        border: none;
+        padding: 14px 48px;
+        border-radius: 30px;
+        font-size: 1rem;
+        font-weight: 700;
+        cursor: pointer;
+        letter-spacing: 0.5px;
+        box-shadow: 0 4px 16px rgba(159,134,233,0.35);
+        transition: transform 0.15s, box-shadow 0.15s;
+    }
+
+    button#btnCalcular:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(159,134,233,0.45);
+    }
+
+    button#btnCalcular:active {
+        transform: translateY(0);
+    }
+
+    /* Resultados */
+    #results {
+        grid-column: 1 / -1;
+        display: none;
+    }
+
+    .results-header {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+        margin-bottom: 24px;
+    }
+
+    .stat-box {
+        background: linear-gradient(135deg, #b8a2f2, #9f86e9);
+        color: white;
+        border-radius: 10px;
+        padding: 18px 22px;
+        text-align: center;
+    }
+
+    .stat-box .val {
+        font-size: 2rem;
+        font-weight: 800;
+        line-height: 1;
+    }
+
+    .stat-box .lbl {
+        font-size: 0.78rem;
+        opacity: 0.8;
+        margin-top: 6px;
+    }
+
+    .stat-box.accent {
+        background: linear-gradient(135deg, #d8c8ff, #b8a2f2);
+    }
+
+    /* RPW ranking */
+    .rpw-section {
+        margin-bottom: 24px;
+    }
+
+    .rpw-section h3 {
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: #666;
+        margin-bottom: 10px;
+    }
+
+    .rpw-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .rpw-chip {
+        background: #efe9ff;
+        border-radius: 20px;
+        padding: 6px 14px;
+        font-size: 0.83rem;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .rpw-chip .rank {
+        background: #9f86e9;
+        color: white;
+        border-radius: 50%;
+        width: 20px;
+        height: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.7rem;
+    }
+
+    /* Tabla de resultados */
+    table.result-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.9rem;
+    }
+
+    table.result-table th {
+        background: #9f86e9;
+        color: white;
+        padding: 11px 16px;
+        text-align: left;
+        font-weight: 600;
+    }
+
+    table.result-table td {
+        padding: 12px 16px;
+        border-bottom: 1px solid #f0ebff;
+    }
+
+    table.result-table tr:last-child td {
+        border-bottom: none;
+    }
+
+    table.result-table tr:hover td {
+        background: #faf7ff;
+    }
+
+    .tasks-badges {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .badge {
+        background: #9f86e9;
+        color: white;
+        border-radius: 6px;
+        padding: 3px 10px;
+        font-size: 0.82rem;
+        font-weight: 600;
+    }
+
+    .ocioso-bar-wrap {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .ocioso-bar {
+        height: 8px;
+        border-radius: 4px;
+        background: #c8b6ff;
+        min-width: 4px;
+        transition: width 0.5s;
+    }
+
+    .total-row td {
+        background: #f5f0ff;
+        font-weight: 700;
+        color: #7b5fc9;
+    }
+
+    .error-box {
+        background: #f8f4ff;
+        border: 1.5px solid #b8a2f2;
+        border-radius: 10px;
+        padding: 16px 20px;
+        color: #7b5fc9;
+        font-size: 0.9rem;
+        grid-column: 1 / -1;
+        display: none;
+    }
+
+    @media (max-width: 768px) {
+        .container {
+            grid-template-columns: 1fr;
+        }
+
+        .btn-calcular,
+        #results,
+        .error-box {
+            grid-column: 1;
+        }
+
+        .results-header {
+            grid-template-columns: 1fr 1fr;
+        }
+    }
+</style>
+</head>
+<body>
+
+<header>
+    <h1>⚙️ Balanceo de Línea de Producción</h1>
+    <p>Algoritmo RPW – Ranked Positional Weight</p>
+</header>
+
+<div class="container">
+
+    <!-- Panel TC -->
+    <div class="card">
+        <h2>Tiempo de Ciclo (TC)</h2>
+        <div class="tc-row">
+            <label for="tc">TC deseado:</label>
+            <input type="number" id="tc" class="tc-input" min="1" step="1" value="10" placeholder="ej. 10">
+            <span style="font-size:0.9rem;color:#888;">horas</span>
+        </div>
+        <p class="tc-hint">El TC es el tiempo máximo permitido por estación de trabajo.</p>
+    </div>
+
+    <!-- Panel instrucciones -->
+    <div class="card">
+        <h2>Instrucciones</h2>
+        <p style="font-size:0.86rem;color:#555;line-height:1.7;">
+            1. Ingresa el <strong>TC deseado</strong> en horas.<br>
+            2. Completa el <strong>tiempo</strong> de cada tarea (en horas).<br>
+            3. En <strong>Precedencias</strong> escribe las tareas que deben ir antes, separadas por coma. Escribe <code>-</code> si no tiene.<br>
+            4. Haz clic en <strong>Calcular RPW</strong>.
+        </p>
+    </div>
+
+    <!-- Tabla de tareas -->
+    <div class="card" style="grid-column: 1 / -1;">
+        <h2>Tareas de Producción (10 tareas)</h2>
+        <div class="tasks-table-wrap">
+            <table class="tasks">
+                <thead>
+                    <tr>
+                        <th>Tarea</th>
+                        <th>Tiempo (h)</th>
+                        <th>Precedencias</th>
+                    </tr>
+                </thead>
+                <tbody id="taskBody">
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Botón -->
+    <div class="btn-calcular">
+        <button id="btnCalcular" onclick="calcular()">▶ Calcular RPW</button>
+    </div>
+
+    <!-- Error -->
+    <div class="error-box" id="errorBox"></div>
+
+    <!-- Resultados -->
+    <div class="card" id="results">
+        <h2>Resultados del Balanceo</h2>
+
+        <div class="results-header">
+            <div class="stat-box">
+                <div class="val" id="statEstaciones">–</div>
+                <div class="lbl">Estaciones de trabajo</div>
+            </div>
+            <div class="stat-box accent">
+                <div class="val" id="statEficiencia">–</div>
+                <div class="lbl">Eficiencia del balanceo</div>
+            </div>
+            <div class="stat-box">
+                <div class="val" id="statOcioso">–</div>
+                <div class="lbl">Tiempo ocioso total (h)</div>
+            </div>
+        </div>
+
+        <div class="rpw-section">
+            <h3>Orden de asignación por RPW (mayor → menor):</h3>
+            <div class="rpw-chips" id="rpwChips"></div>
+        </div>
+
+        <table class="result-table">
+            <thead>
+                <tr>
+                    <th>Estación</th>
+                    <th>Tareas asignadas</th>
+                    <th>Tiempo asignado (h)</th>
+                    <th>Tiempo ocioso (h)</th>
+                </tr>
+            </thead>
+            <tbody id="resultBody"></tbody>
+        </table>
+    </div>
+
+</div>
+
+<script>
+    const TASK_IDS = ['A','B','C','D','E','F','G','H','I','J'];
+
+    // Defaults de ejemplo basados en el Excel del profe (extendido a 10 tareas)
+    const DEFAULTS = [
+        { tiempo: 4,  prec: '-'   },
+        { tiempo: 5,  prec: 'A'   },
+        { tiempo: 6,  prec: 'A'   },
+        { tiempo: 3,  prec: 'B'   },
+        { tiempo: 5,  prec: 'C'   },
+        { tiempo: 2,  prec: 'D,E' },
+        { tiempo: 7,  prec: 'F'   },
+        { tiempo: 4,  prec: 'G'   },
+        { tiempo: 3,  prec: 'H'   },
+        { tiempo: 2,  prec: 'I'   },
+    ];
+
+    // Render task rows
+    const tbody = document.getElementById('taskBody');
+    TASK_IDS.forEach((id, i) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td><span class="task-id">${id}</span></td>
+            <td><input type="number" class="tiempo-input" id="t_${id}" min="1" step="1"
+                       value="${DEFAULTS[i].tiempo}" placeholder="0"></td>
+            <td><input type="text" class="prec-input" id="p_${id}"
+                       value="${DEFAULTS[i].prec}" placeholder="ej. A,B o -"></td>
+        `;
+        tbody.appendChild(tr);
+    });
+
+    async function calcular() {
+        const tc = parseFloat(document.getElementById('tc').value);
+        if (isNaN(tc) || tc <= 0) {
+            mostrarError('El TC debe ser un número mayor que 0.');
+            return;
+        }
+
+        const tareas = TASK_IDS.map(id => {
+            const tiempo = parseFloat(document.getElementById(`t_${id}`).value);
+            const precRaw = document.getElementById(`p_${id}`).value.trim();
+            const precedencias = (precRaw === '-' || precRaw === '')
+                ? []
+                : precRaw.split(',').map(p => p.trim().toUpperCase()).filter(p => p);
+            return { id, tiempo: isNaN(tiempo) ? 0 : tiempo, precedencias };
+        });
+
+        // Validación frontend básica
+        for (const t of tareas) {
+            if (t.tiempo <= 0) {
+                mostrarError(`La tarea ${t.id} necesita un tiempo mayor que 0.`);
+                return;
+            }
+        }
+
+        ocultarError();
+        document.getElementById('btnCalcular').textContent = '⏳ Calculando...';
+
+        try {
+            const resp = await fetch('/calcular', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ tc, tareas })
+            });
+
+            const data = await resp.json();
+
+            if (!resp.ok) {
+                mostrarError(data.error || 'Error desconocido.');
+                return;
+            }
+
+            mostrarResultados(data, tc);
+
+        } catch (e) {
+            mostrarError('Error de conexión con el servidor.');
+        } finally {
+            document.getElementById('btnCalcular').textContent = '▶ Calcular RPW';
+        }
+    }
+
+    function mostrarResultados(data, tc) {
+        document.getElementById('results').style.display = 'block';
+        document.getElementById('errorBox').style.display = 'none';
+
+        document.getElementById('statEstaciones').textContent = data.num_estaciones;
+        document.getElementById('statEficiencia').textContent = data.eficiencia + '%';
+        document.getElementById('statOcioso').textContent = data.total_ocioso;
+
+        // RPW chips
+        const chips = document.getElementById('rpwChips');
+        chips.innerHTML = '';
+        data.tareas_ordenadas.forEach((t, i) => {
+            const rpwVal = data.rpw[t];
+            chips.innerHTML += `
+                <div class="rpw-chip">
+                    <span class="rank">${i+1}</span>
+                    <strong>${t}</strong>
+                    <span style="color:#888;font-weight:400;">RPW=${rpwVal}</span>
+                </div>`;
+        });
+
+        // Result table
+        const tbody = document.getElementById('resultBody');
+        tbody.innerHTML = '';
+
+        data.estaciones.forEach(est => {
+            const pct = tc > 0 ? (est.tiempo_ocioso / tc * 100) : 0;
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><strong>Estación ${est.numero}</strong></td>
+                <td>
+                    <div class="tasks-badges">
+                        ${est.tareas.map(t => `<span class="badge">${t}</span>`).join('')}
+                    </div>
+                </td>
+                <td>${est.tiempo_asignado} h</td>
+                <td>
+                    <div class="ocioso-bar-wrap">
+                        <span>${est.tiempo_ocioso} h</span>
+                        <div class="ocioso-bar" style="width:${Math.max(4, pct * 1.2)}px"></div>
+                    </div>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        // Total row
+        const totalRow = document.createElement('tr');
+        totalRow.className = 'total-row';
+        totalRow.innerHTML = `
+            <td colspan="2">TOTAL</td>
+            <td>${data.estaciones.reduce((s,e) => s + e.tiempo_asignado, 0)} h</td>
+            <td>${data.total_ocioso} h</td>
+        `;
+        tbody.appendChild(totalRow);
+
+        document.getElementById('results').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function mostrarError(msg) {
+        const box = document.getElementById('errorBox');
+        box.textContent = '⚠️ ' + msg;
+        box.style.display = 'block';
+        document.getElementById('results').style.display = 'none';
+    }
+
+    function ocultarError() {
+        document.getElementById('errorBox').style.display = 'none';
+    }
+</script>
+
+</body>
+</html>
